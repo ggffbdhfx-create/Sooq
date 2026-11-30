@@ -665,10 +665,11 @@
     }
 
     // Optional Custom Firebase Realtime Database REST Sync (works across any external Netlify/GitHub hosts!)
-    async function pollCustomRestServer() {
+        async function pollCustomRestServer() {
       if (!customRestDbUrl) return;
+      const activeRoom = (roomId || 'BADAREEN1').toUpperCase();
       try {
-        const res = await fetch(`${customRestDbUrl}/rooms/${roomId}.json`);
+        const res = await fetch(`${customRestDbUrl}/rooms/${activeRoom}.json`);
         if (!res.ok) return;
         const data = await res.json();
         if (!data) return;
@@ -681,24 +682,29 @@
         }
         if (data.players) {
           const others = [];
+          const myUid = world.player.uid;
           Object.entries(data.players).forEach(([uid, pData]) => {
-            if (!pData) return;
-            if (uid === world.player.uid) {
-              if (typeof pData.jailedUntil === 'number') world.player.jailedUntil = pData.jailedUntil;
-              if (typeof pData.jailedBy === 'string') world.player.jailedBy = pData.jailedBy;
-              if (pData.externalCashDelta) {
-                world.player.cash += pData.externalCashDelta;
-                world.player.totalIncome += Math.max(0, pData.externalCashDelta);
-                fetch(`${customRestDbUrl}/rooms/${roomId}/players/${uid}/externalCashDelta.json`, {
-                  method: 'PUT',
-                  body: JSON.stringify(0),
-                }).catch(() => {});
-              }
-            } else if (Date.now() - (pData.lastSeen || 0) < 3600000) {
-              others.push({ id: uid, uid, ...pData });
+            if (!pData || uid === myUid) return;
+            if (pData.name && pData.name === world.player.name && pData.uid !== myUid) {
+              // يظهر كحساب لاعب آخر مختلف حتى لو تشابه الاسم
             }
+            others.push({
+              id: uid,
+              uid: pData.uid || uid,
+              name: pData.name || 'لاعب',
+              role: pData.role || 'scalper',
+              level: pData.level || 1,
+              prestige: pData.prestige || 15,
+              cash: pData.cash || 0,
+              jailedUntil: pData.jailedUntil || 0,
+              jailedBy: pData.jailedBy || '',
+              cooldownUntil: pData.cooldownUntil || 0,
+              lastSeen: pData.lastSeen || Date.now(),
+            });
           });
           world.onlinePlayers = others;
+        } else {
+          world.onlinePlayers = [];
         }
         if (data.prestige_market) {
           world.prestigeListings = Object.entries(data.prestige_market)
@@ -713,7 +719,9 @@
           if (msgs.length > 0) world.publicChat = msgs.slice(-30);
         }
         updateHUD();
-        renderMainViewport();
+        if (activeTab === 'network' || activeTab === 'council' || activeTab === 'stocks') {
+          renderMainViewport();
+        }
       } catch (e) {}
     }
 
