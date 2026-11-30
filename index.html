@@ -877,7 +877,9 @@
       }
       if (logText) {
         world.feed.unshift({ time: 'الآن', text: logText });
-        if (world.feed.length > 25)       }
+                if (world.feed.length > 25) world.feed.pop();
+      }
+
       savePlayerToLocal();
       syncMyPlayerToCloud();
       updateHUD();
@@ -888,7 +890,7 @@
       return 120 + lv * 45;
     }
 
-    function addXP(baseXP) {
+        function addXP(baseXP) {
       const p = world.player;
       const lt = LIFESTYLE_TIERS.find((x) => x.id === p.lifestyleId) || LIFESTYLE_TIERS[0];
       const earned = Math.round(baseXP * lt.xpMult);
@@ -897,7 +899,8 @@
         p.xp -= xpNeededForNextLevel(p.level);
         p.level += 1;
         p.prestige += 3;
-        toast(`🎉 ارتفع مستواك إلى Lv.${p.level}! (+3 هيبة)`, '      }
+        toast(`🎉 ارتفع مستواك إلى Lv.${p.level}! (+3 هيبة)`, 'ok');
+      }
       savePlayerToLocal();
       syncMyPlayerToCloud();
       updateHUD();
