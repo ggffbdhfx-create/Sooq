@@ -497,6 +497,27 @@
         updateOnlinePill(Boolean(customRestDbUrl));
       }
     }
+ const LOCAL_PLAYER_KEY = 'sooq_badareen_player_v1';
+
+ function savePlayerToLocal() {
+   try {
+     localStorage.setItem(LOCAL_PLAYER_KEY, JSON.stringify({
+       initialized: world.initialized,
+       roomId: roomId,
+       player: world.player,
+     }));
+   } catch (e) {}
+ }
+
+ function loadPlayerFromLocal() {
+   try {
+     const raw = localStorage.getItem(LOCAL_PLAYER_KEY);
+     if (!raw) return null;
+     return JSON.parse(raw);
+   } catch (e) {
+     return null;
+   }
+ }
 
     function updateOnlinePill(isOnline) {
       const pill = document.getElementById('onlineModePill');
@@ -848,11 +869,12 @@
       }
       if (logText) {
         world.feed.unshift({ time: 'الآن', text: logText });
-        if (world.feed.length > 25) world.feed.pop();
-      }
+        if (world.feed.length > 25)       }
+      savePlayerToLocal();
       syncMyPlayerToCloud();
       updateHUD();
     }
+
 
     function xpNeededForNextLevel(lv) {
       return 120 + lv * 45;
@@ -867,11 +889,12 @@
         p.xp -= xpNeededForNextLevel(p.level);
         p.level += 1;
         p.prestige += 3;
-        toast(`🎉 ارتفع مستواك إلى Lv.${p.level}! (+3 هيبة)`, 'ok');
-      }
+        toast(`🎉 ارتفع مستواك إلى Lv.${p.level}! (+3 هيبة)`, '      }
+      savePlayerToLocal();
       syncMyPlayerToCloud();
       updateHUD();
     }
+
 
     function getEffectiveTradeFeeRate() {
       const season = MACRO_SEASONS[world.macroSeason] || MACRO_SEASONS.boom;
@@ -974,6 +997,7 @@
 
       await connectToRoom(chosenRoom);
       await syncMyPlayerToCloud();
+            savePlayerToLocal();
       updateHUD();
       renderMainViewport();
       toast(`تم الدخول لغرفة (${roomId}) باسم ${chosenName}!`, 'ok');
@@ -2749,13 +2773,45 @@
       }
     }
 
-    window.addEventListener('DOMContentLoaded', async () => {
+        window.addEventListener('DOMContentLoaded', async () => {
+      const savedLocal = loadPlayerFromLocal();
+      if (savedLocal && savedLocal.player) {
+        world.player = {
+          ...world.player,
+          ...savedLocal.player,
+          portfolio: savedLocal.player.portfolio || {},
+          shortPositions: savedLocal.player.shortPositions || {},
+          stats: savedLocal.player.stats || { tradesCount: 0, shortWins: 0, profitableExits: 0, survivedBills: 0 },
+          claimedAchievements: savedLocal.player.claimedAchievements || [],
+        };
+        if (savedLocal.roomId) {
+          roomId = savedLocal.roomId;
+          const roomInp = document.getElementById('entryRoomId');
+          if (roomInp) roomInp.value = roomId;
+        }
+        const nameInp = document.getElementById('entryPlayerName');
+        if (nameInp && world.player.name) nameInp.value = world.player.name;
+        const roleInp = document.getElementById('entryRole');
+        if (roleInp && world.player.role) roleInp.value = world.player.role;
+
+        if (savedLocal.initialized) {
+          world.initialized = true;
+          const loginOverlay = document.getElementById('welcomeLoginScreen');
+          if (loginOverlay) loginOverlay.classList.add('hidden');
+        }
+      }
+
       await initCloudMultiplayer();
+      if (world.initialized) {
+        await connectToRoom(roomId);
+        await syncMyPlayerToCloud();
+      }
       updateHUD();
       renderMainViewport();
       setInterval(updateHUD, 1000);
       setInterval(tickMarketAndSurvival, 4000);
     });
+
   </script>
 </body>
 </html>
